@@ -149,7 +149,8 @@ class App:
     def load(self, path: str) -> None:
         models, notes = cv.scan(path)
         if not models:
-            self.say("No GGUF model found in " + elide(path, 60), ERR)
+            why = ("  —  " + "; ".join(notes[:2])) if notes else ""
+            self.say("No usable GGUF model found in " + elide(path, 50) + why, ERR)
             self.state = "empty"
             self.redraw()
             return
@@ -173,7 +174,8 @@ class App:
         self.fill_donors()
         self.fill_quants()
         self.state = "ready"
-        self.say("Check the details, then click Convert.", STAT)
+        extra = getattr(self, "notes", None) if self.models else None
+        self.say("Check the details, then click Convert." + (f"   (Note: {extra[0]})" if extra else ""), STAT)
         self.redraw()
 
     def lookup(self) -> None:

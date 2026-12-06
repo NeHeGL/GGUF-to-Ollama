@@ -394,7 +394,7 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
             tail = line or tail
             m = re.search(r"(\d+)%", line)
             frac = int(m.group(1)) / 100 if m else 0
-            progress(weight + (1 - weight) * 0.98 * frac, "Importing into Ollama... " + (f"{m.group(1)}%" if m else line[:60]))
+            progress(weight + (1 - weight) * 0.98 * frac, "Importing into Ollama..." + (f" {m.group(1)}%" if m else ""))
         if proc.wait() != 0:
             raise RuntimeError("ollama create failed: " + (tail or "unknown error")[:200])
         progress(1.0, f"Done — {name} is ready.")
@@ -546,6 +546,10 @@ def pull(repo: str, v: HFVariant, name: str | None, donor: str | None, progress:
     final = convert(mdl, name, donor, lambda f, m: progress(0.4 + 0.6 * f, m), cancel, quantize)
     if not keep:
         shutil.rmtree(dest, ignore_errors=True)
+        try:
+            dest.parent.rmdir()   # the shared staging folder, once empty
+        except OSError:
+            pass
     return final
 
 
