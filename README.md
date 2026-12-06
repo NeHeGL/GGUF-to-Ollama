@@ -1,0 +1,71 @@
+# GGUF to Ollama
+
+Turn any GGUF model into an Ollama model — drop a folder on the window, check the details, click **Convert**.
+
+![GGUF to Ollama](app_image.png)
+
+## What it does
+
+- **Imports GGUF models into Ollama.** Drop a model folder (or a single `.gguf`) on the window. It finds the model, shows
+  where it will be saved, and waits for you to click **Convert**.
+- **Handles split models.** Models published as several files (`…-00001-of-00003.gguf`) are merged into one file first —
+  something `ollama pull` can't do. If a folder holds several quants, you pick which one.
+- **Pulls from Hugging Face.** Type `user/repo:quant` (or paste a `hf.co/…` link), click **Look up**, then Convert. It downloads,
+  merges, imports, and removes the download afterwards.
+- **Copies the chat template and settings** from an installed Ollama model with the same architecture, so the model answers
+  properly. You can pick a different model to copy from, or none.
+- **Shrinks models (optional).** Choose a smaller bit depth — Q8_0, Q6_K, Q5_K_M, Q4_K_M or Q3_K_M. The window shows the
+  current format and size next to the new ones and explains the trade-off. Only smaller sizes are offered; a model can't be
+  made bigger or better than it already is.
+- **Trusts the file's header, not its name.** The real format is read from the GGUF header (for Hugging Face files, from the
+  first few MB of the remote file), and the finished model name gets the correct quant added, e.g. `model_q4_k_m`.
+
+## Requirements
+
+- Windows 10 or 11
+- [Ollama](https://ollama.com) installed and running
+- Free disk space of about twice the model's size while converting (about three times if you also shrink it)
+- Internet on first use — only to fetch llama.cpp's small command-line tools (once, into
+  `%LOCALAPPDATA%\GGUF-to-Ollama\tools`) and for Hugging Face pulls
+- To run from source: Python 3.9 or newer **with tkinter** ("tcl/tk and IDLE" ticked in the Python installer).
+  The prebuilt `GGUF-to-Ollama.exe` needs nothing else.
+
+Models are saved to your Ollama models folder (`OLLAMA_MODELS`, default `%USERPROFILE%\.ollama\models`); the window shows the
+exact path and free space before you convert. Gated or private Hugging Face repos need an `HF_TOKEN` environment variable.
+
+## Setup and run
+
+```
+setup.bat            creates .venv and installs the requirements
+run.vbs              starts the app (no console window)
+setup.bat build      also installs the build tools and makes GGUF-to-Ollama.exe
+```
+
+Or by hand: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`, `.venv\Scripts\python app.py [folder]`.
+Passing a folder (or dropping one on the `.exe`) opens it straight away.
+
+## Command line
+
+```
+python converter.py <folder or .gguf> [name] [--from donor-model]
+python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
+```
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `app.py` | the window |
+| `converter.py` | the engine: scan, merge, quantize, import, Hugging Face pull (no UI) |
+| `setup.bat` / `run.vbs` / `build.bat` | set up, launch, build the `.exe` |
+| `make_icon.py` | generates `icon.png` / `icon.ico` |
+| `requirements.txt` / `requirements-build.txt` | Python packages (run / build) |
+
+## Notes
+
+- Shrinking a model that is already compressed (say Q8_0 → Q4_K_M) works but loses a little more quality than starting from an
+  F16/BF16 file. Specialised quants such as Unsloth's "UD" dynamic quants use a calibration step this tool doesn't have, so a
+  plain Q2/Q3 made here will be weaker than theirs.
+- Converting raw Hugging Face weights (safetensors) to GGUF is not covered — start from a GGUF.
+
+© 2026 Jeff Molofee
