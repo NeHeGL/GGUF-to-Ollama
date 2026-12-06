@@ -68,4 +68,8 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
   plain Q2/Q3 made here will be weaker than theirs.
 - Converting raw Hugging Face weights (safetensors) to GGUF is not covered — start from a GGUF.
 
+## License
+
+Licensed under the **GNU General Public License v3.0** (GPL-3.0). Free to use and change; if you share a modified version, you must share its source under the same license. See [LICENSE](LICENSE).
+
 © 2026 Jeff Molofee
