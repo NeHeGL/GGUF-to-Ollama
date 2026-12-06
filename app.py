@@ -55,8 +55,8 @@ class App:
         self.root = TkinterDnD.Tk()
         self.root.title("GGUF to Ollama")
         self.k = self.root.winfo_fpixels("1i") / 96
-        self.root.geometry(f"{int(780 * self.k)}x{int(840 * self.k)}")
-        self.root.minsize(int(640 * self.k), int(760 * self.k))
+        self.root.geometry(f"{int(780 * self.k)}x{int(765 * self.k)}")
+        self.root.minsize(int(640 * self.k), int(640 * self.k))
         self.root.configure(bg=BG)
         try:
             self.root.iconbitmap(resource("icon.ico"))
@@ -448,6 +448,10 @@ class App:
             free = f"   ({cv._free(mdir) / 1e9:.0f} GB free)"
         except Exception:
             pass
+        deficit = y + int(118 * k) - y1      # room still needed for the line below plus the buttons
+        if deficit > 0 and not getattr(self, "_growing", False):
+            self._growing = True
+            self.root.after_idle(self.grow, deficit)
         self.label(L, y, "WILL BE SAVED TO")
         c.create_text(L, y + int(22 * k), text=elide(str(mdir), 90) + free, anchor="w", fill=TEXT, font=(FONT, 10))
         # buttons
@@ -458,6 +462,10 @@ class App:
         else:
             self.button("convert", R - int(170 * k), by1 - bh, R, by1, "Convert", True)
             self.button("other", R - int(330 * k), by1 - bh, R - int(184 * k), by1, "Start over", False)
+
+    def grow(self, deficit: int) -> None:
+        self.root.geometry(f"{self.root.winfo_width()}x{self.root.winfo_height() + deficit}")
+        self._growing = False
 
     def draw_compare(self, L, y, w) -> int:
         c, k = self.c, self.k
