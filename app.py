@@ -285,7 +285,7 @@ class App:
                     final = cv.pull(self.hf[0], self.hf[1][idx], name, donor, prog, self.cancel, quantize=quant)
                 else:
                     final = cv.convert(self.models[idx], name, donor or "", prog, self.cancel, quant)
-                self.root.after(0, self.finished, f"Done — {final} is ready. Try:  ollama run {final}", None)
+                self.root.after(0, self.finished, f"Done — {final} is ready. Try:  ollama run {final}", None, final)
             except cv.Cancelled:
                 self.root.after(0, self.finished, "Cancelled.", ERR)
             except Exception as ex:
@@ -299,7 +299,7 @@ class App:
         self.say(msg, DIM)
         self.redraw()
 
-    def finished(self, msg: str, err: str | None) -> None:
+    def finished(self, msg: str, err: str | None, name: str = "") -> None:
         ok = err is None
         self.state = "done" if ok else "ready"
         self.frac = 1.0 if ok else 0.0
@@ -308,6 +308,52 @@ class App:
             self.repo_var.set("")
         threading.Thread(target=self.load_installed, daemon=True).start()
         self.redraw()
+        if ok and name:
+            self.ready_dialog(name)
+
+    def ready_dialog(self, name: str) -> None:
+        """'Your model is ready' pop-up: the name, and a button that copies the command that runs it."""
+        k, cmd = self.k, f"ollama run {name}"
+        d = tk.Toplevel(self.root)
+        d.title("Model ready")
+        d.configure(bg=BG)
+        d.transient(self.root)
+        try:
+            d.iconbitmap(resource("icon.ico"))
+        except Exception:
+            pass
+        w, h = int(540 * k), int(250 * k)
+        d.geometry(f"{w}x{h}+{self.root.winfo_rootx() + (self.root.winfo_width() - w) // 2}+{self.root.winfo_rooty() + int(120 * k)}")
+        d.resizable(False, False)
+        tk.Label(d, text="Your model is ready", bg=BG, fg=TEXT, font=(FONT, 15, "bold")).pack(anchor="w", padx=int(28 * k), pady=(int(24 * k), int(4 * k)))
+        tk.Label(d, text=f"{name} should now be available in Ollama. To test it, run:", bg=BG, fg=DIM, font=(FONT, 10), wraplength=w - int(56 * k),
+                 justify="left").pack(anchor="w", padx=int(28 * k))
+        box = tk.Entry(d, bg=FIELD, fg=ACCENT_HI, readonlybackground=FIELD, relief="flat", font=("Consolas", 11), highlightthickness=1,
+                       highlightbackground=BORDER)
+        box.insert(0, cmd)
+        box.configure(state="readonly")
+        box.pack(fill="x", padx=int(28 * k), pady=int(16 * k), ipady=int(7 * k))
+        row = tk.Frame(d, bg=BG)
+        row.pack(fill="x", padx=int(28 * k))
+
+        def copy() -> None:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(cmd)
+            self.root.update()
+            cp.configure(text="Copied ✓")
+
+        def btn(parent, text, cmd_, primary):
+            return tk.Button(parent, text=text, command=cmd_, relief="flat", cursor="hand2", font=(FONT, 11, "bold"), bd=0, padx=int(22 * k), pady=int(8 * k),
+                             bg=ACCENT if primary else FIELD, fg="#06201c" if primary else TEXT,
+                             activebackground=ACCENT_HI if primary else BORDER, activeforeground="#06201c" if primary else TEXT)
+        ok_b = btn(row, "OK", d.destroy, True)
+        ok_b.pack(side="right")
+        cp = btn(row, "Copy command", copy, False)
+        cp.pack(side="right", padx=(0, int(12 * k)))
+        d.bind("<Return>", lambda e: d.destroy())
+        d.bind("<Escape>", lambda e: d.destroy())
+        d.grab_set()
+        ok_b.focus_set()
 
     def reset(self) -> None:
         self.state, self.frac, self.hf, self.models = "empty", 0.0, None, []
