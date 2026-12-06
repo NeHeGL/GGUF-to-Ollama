@@ -78,7 +78,8 @@ class App:
         self.name_var, self.var_var, self.donor_var, self.repo_var, self.q_var = (tk.StringVar() for _ in range(5))
         self.styles()
         self.name_e = tk.Entry(self.root, textvariable=self.name_var, bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", font=(FONT, 11),
-                               highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
+                               highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
+                               disabledbackground=FIELD, disabledforeground=DIM)
         self.repo_e = tk.Entry(self.root, textvariable=self.repo_var, bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", font=(FONT, 10),
                                highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
         self.var_cb = ttk.Combobox(self.root, textvariable=self.var_var, state="readonly", style="T.TCombobox", font=(FONT, 10))
@@ -303,11 +304,14 @@ class App:
         self.state = "done" if ok else "ready"
         self.frac = 1.0 if ok else 0.0
         self.say(msg, OK if ok else ERR)
+        if ok:
+            self.repo_var.set("")
         threading.Thread(target=self.load_installed, daemon=True).start()
         self.redraw()
 
     def reset(self) -> None:
         self.state, self.frac, self.hf, self.models = "empty", 0.0, None, []
+        self.repo_var.set("")
         self.say("Ready — drop a GGUF model folder to begin", STAT)
         self.redraw()
 
@@ -378,7 +382,7 @@ class App:
         s = int(30 * k)   # folder icon
         c.create_line(cx - s, cy + 0.7 * s, cx - s, cy - 0.8 * s, cx - 0.25 * s, cy - 0.8 * s, cx - 0.05 * s, cy - 0.4 * s, cx + s, cy - 0.4 * s,
                       cx + s, cy + 0.7 * s, cx - s, cy + 0.7 * s, fill=TEXT, width=3, joinstyle="round", capstyle="round")
-        big = "Pull finished — drop another model here" if self.state == "done" else "Drop your GGUF model folder here"
+        big = "Done — drop another model here" if self.state == "done" else "Drop your GGUF model folder here"
         c.create_text(cx, cy + int(70 * k), text=big, fill=TEXT, font=(FONT, 15, "bold"))
         c.create_text(cx, cy + int(100 * k), text="or click to browse  —  nothing happens until you click Convert", fill=DIM, font=(FONT, 10))
         self.zones["drop"] = (ix0, iy0, ix1, iy1 - int(110 * k))
@@ -420,7 +424,7 @@ class App:
         c.create_text(L, y + int(44 * k), text=info, anchor="w", fill=DIM, font=(FONT, 10))
         y += int(66 * k)
         if many:
-            self.label(L, y, "WHICH ONE  (the folder holds several)")
+            self.label(L, y, "WHICH ONE  (the repo has several)" if self.hf else "WHICH ONE  (the folder holds several)")
             self.var_cb.configure(state="disabled" if busy else "readonly")
             self.var_cb.place(x=L, y=y + int(12 * k), width=w, height=int(30 * k))
             y += int(60 * k)
