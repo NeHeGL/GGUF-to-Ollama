@@ -55,7 +55,7 @@ class App:
         self.root = TkinterDnD.Tk()
         self.root.title("GGUF to Ollama")
         self.k = self.root.winfo_fpixels("1i") / 96
-        self.root.geometry(f"{int(780 * self.k)}x{int(765 * self.k)}")
+        self.root.geometry(f"{int(780 * self.k)}x{int(730 * self.k)}")
         self.root.minsize(int(640 * self.k), int(640 * self.k))
         self.root.configure(bg=BG)
         try:
@@ -352,8 +352,8 @@ class App:
             return
         m = int(38 * k)
         c.create_text(m, int(40 * k), text="GGUF to Ollama", anchor="w", fill=TEXT, font=(FONT, int(20 * 0.75 * 1.0), "bold"))
-        c.create_text(m, int(78 * k), text="GGUF model folder  →  Ollama model", anchor="w", fill=DIM, font=(FONT, 10))
-        px0, py0, px1, py1 = m, int(112 * k), W - m, H - int(110 * k)
+        c.create_text(W - m, int(42 * k), text="GGUF model folder  →  Ollama model", anchor="e", fill=DIM, font=(FONT, 10))
+        px0, py0, px1, py1 = m, int(78 * k), W - m, H - int(110 * k)
         rrect(c, px0, py0, px1, py1, int(14 * k), fill=PANEL, outline="")
         hide = lambda *ws: [w.place_forget() for w in ws]
         if self.state in ("empty", "done"):
