@@ -2,7 +2,7 @@
 
 Turn any GGUF model into an Ollama model — drop a folder on the window, check the details, click **Convert**.
 
-![GGUF to Ollama](app_image.png)
+![GGUF to Ollama](app_image.jpg)
 
 ## What it does
 
@@ -73,3 +73,7 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
 Licensed under the **GNU General Public License v3.0** (GPL-3.0). Free to use and change; if you share a modified version, you must share its source under the same license. See [LICENSE](LICENSE).
 
 © 2026 Jeff Molofee
+
+## Releases
+
+Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md` and `app_image.jpg`.
