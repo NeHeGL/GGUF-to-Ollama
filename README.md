@@ -1,6 +1,6 @@
 # GGUF to Ollama
 
-Turn any GGUF model into an Ollama model — drop a folder on the window, check the details, click **Convert**.
+Convert any GGUF model into an Ollama model, and re-quantize it to a smaller size if you like — drop a folder on the window, check the details, click **Convert**.
 
 ![GGUF to Ollama](app_image.jpg)
 
