@@ -76,7 +76,7 @@ Licensed under the **GNU General Public License v3.0** (GPL-3.0). Free to use an
 
 ## Releases
 
-Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md` and `app_image.jpg`.
+Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md`, `LICENSE` and `app_image.jpg`.
 
 ## Support
 
