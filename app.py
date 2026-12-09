@@ -134,7 +134,8 @@ class App:
         if not messagebox.askyesno(
                 "Ollama is needed",
                 "GGUF-to-Ollama adds models to Ollama, which isn't installed on this PC.\n\n"
-                "Download and install Ollama now? It is free, comes from ollama.com and needs no admin rights."):
+                "Download and install Ollama now? It is free, comes from ollama.com and needs no admin rights. "
+                "The download is about 2 GB and takes a few minutes; progress shows at the bottom of this window."):
             self.say_draw("Ollama isn't installed. Get it from ollama.com, then restart this app.", ERR)
             return
 
