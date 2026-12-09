@@ -23,7 +23,7 @@ Convert any GGUF model into an Ollama model, and re-quantize it to a smaller siz
 ## Requirements
 
 - Windows 10 or 11
-- [Ollama](https://ollama.com) installed and running
+- [Ollama](https://ollama.com). If it isn't installed, the app offers to download and install it for you (per-user, no admin rights); if it's installed but not running, the app starts it
 - Free disk space of about twice the model's size while converting (about three times if you also shrink it)
 - Internet on first use — only to fetch llama.cpp's small command-line tools (once, into
   `%LOCALAPPDATA%\GGUF-to-Ollama\tools`) and for Hugging Face pulls

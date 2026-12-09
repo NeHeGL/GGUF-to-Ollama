@@ -35,7 +35,21 @@ if errorlevel 1 goto :fail
 echo Building GGUF-to-Ollama.exe...
 "%PY%" make_icon.py
 if errorlevel 1 goto :fail
-"%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed --name GGUF-to-Ollama --icon icon.ico --add-data "icon.ico;." --collect-all tkinterdnd2 app.py
+
+rem llama.cpp's tools (downloaded on first use) need the Visual C++ runtime. Pack Microsoft's redistributable
+rem DLLs into the exe (vcrt\, app-local deployment); the app copies them next to the tools, so nobody has to
+rem install the VC++ Redistributable. Needs Visual Studio or its Build Tools with the C++ workload (GitHub's
+rem Windows runners have it).
+echo Adding the Visual C++ runtime...
+if exist vcrt rmdir /s /q vcrt
+powershell -NoProfile -Command "$vs = & \"${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe\" -latest -products * -property installationPath; if (-not $vs) { exit 1 }; $v = (Get-Content \"$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt\").Trim(); $r = \"$vs\VC\Redist\MSVC\$v\x64\"; $dlls = @(Get-ChildItem \"$r\Microsoft.VC*.CRT\*.dll\", \"$r\Microsoft.VC*.OpenMP\vcomp140.dll\"); if ($dlls.Count -lt 5) { exit 1 }; New-Item -ItemType Directory vcrt | Out-Null; $dlls | Copy-Item -Destination vcrt; Write-Host \"  $($dlls.Count) DLLs from $r\""
+if errorlevel 1 (
+    echo The Visual C++ runtime DLLs were not found. Install Visual Studio 2022 or its Build Tools with the
+    echo "Desktop development with C++" workload, then build again.
+    goto :fail
+)
+
+"%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed --name GGUF-to-Ollama --icon icon.ico --add-data "icon.ico;." --add-data "vcrt;vcrt" --collect-all tkinterdnd2 app.py
 if errorlevel 1 goto :fail
 copy /y dist\GGUF-to-Ollama.exe . >nul
 

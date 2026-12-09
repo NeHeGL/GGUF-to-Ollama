@@ -165,23 +165,83 @@ def models_dir() -> Path:
     return Path(os.path.expandvars(p)) if p else Path.home() / ".ollama" / "models"
 
 
+OLLAMA_SETUP_URL = "https://ollama.com/download/OllamaSetup.exe"
+# Where Ollama's own installer puts it for the current user (no admin rights needed).
+OLLAMA_HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Programs" / "Ollama"
+
+
+def ollama_exe() -> str | None:
+    """ollama.exe: on PATH, or in its default install folder (PATH may not include it until the next sign-in)."""
+    w = shutil.which("ollama")
+    if w:
+        return w
+    p = OLLAMA_HOME / "ollama.exe"
+    return str(p) if p.exists() else None
+
+
+def OLLAMA() -> str:
+    return ollama_exe() or "ollama"
+
+
 def ollama_ok() -> bool:
     try:
-        return _run(["ollama", "list"], timeout=20).returncode == 0
+        return _run([OLLAMA(), "list"], timeout=20).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def start_ollama(wait: float = 45) -> bool:
+    """Starts an installed Ollama that is not running (its tray app if present, else `ollama serve`)."""
+    import time
+    exe = ollama_exe()
+    if not exe:
+        return False
+    if ollama_ok():
+        return True
+    tray = Path(exe).parent / "ollama app.exe"
+    cmd = [str(tray)] if tray.exists() else [exe, "serve"]
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=NO_WINDOW | 0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if ollama_ok():
+            return True
+        time.sleep(1)
+    return False
+
+
+def install_ollama(progress: Progress) -> None:
+    """Downloads Ollama's official installer and runs it silently (per-user install, no admin prompt)."""
+    import tempfile
+    setup = Path(tempfile.gettempdir()) / "OllamaSetup.exe"
+    req = urllib.request.Request(OLLAMA_SETUP_URL, headers={"User-Agent": "gguf-to-ollama"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(setup, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        got = 0
+        while chunk := r.read(1 << 20):
+            f.write(chunk)
+            got += len(chunk)
+            progress(got / total if total else 0, f"Downloading Ollama... {got / 1e6:.0f} MB")
+    progress(1, "Installing Ollama...")
+    try:
+        rc = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
+                            creationflags=NO_WINDOW).returncode
+    finally:
+        setup.unlink(missing_ok=True)
+    if rc != 0 or not ollama_exe():
+        raise RuntimeError(f"Ollama's installer did not finish (code {rc}). Install it from ollama.com and try again.")
 
 
 def installed() -> dict[str, str]:
     """{model name: architecture} for every installed Ollama model."""
     out: dict[str, str] = {}
     try:
-        names = [ln.split()[0] for ln in _run(["ollama", "list"], timeout=20).stdout.splitlines()[1:] if ln.strip()]
+        names = [ln.split()[0] for ln in _run([OLLAMA(), "list"], timeout=20).stdout.splitlines()[1:] if ln.strip()]
     except (OSError, subprocess.TimeoutExpired):
         return out
     for n in names:
         try:
-            m = re.search(r"architecture\s+(\S+)", _run(["ollama", "show", n], timeout=20).stdout)
+            m = re.search(r"architecture\s+(\S+)", _run([OLLAMA(), "show", n], timeout=20).stdout)
         except (OSError, subprocess.TimeoutExpired):
             m = None
         out[n] = m.group(1) if m else ""
@@ -204,7 +264,7 @@ def best_donor(have: dict[str, str], arch: str, name: str) -> str:
 
 def donor_settings(donor: str) -> str:
     """The donor's Modelfile without FROM, comments or its licence text (the licence belongs to the donor)."""
-    text = _run(["ollama", "show", donor, "--modelfile"], timeout=30).stdout
+    text = _run([OLLAMA(), "show", donor, "--modelfile"], timeout=30).stdout
     keep: list[str] = []
     skipping = False
     for ln in text.splitlines():
@@ -223,11 +283,27 @@ def donor_settings(donor: str) -> str:
 
 # ---- llama-gguf-split ----------------------------------------------------------------------------------------
 
+def ensure_vc_runtime(folder: Path) -> None:
+    """llama.cpp's Windows tools need the Visual C++ runtime. The packaged app carries Microsoft's redistributable
+    DLLs (build.bat adds them as vcrt/); copy them next to the tools, which load DLLs from their own folder first,
+    so they run on PCs without the VC++ Redistributable. Only missing or different files are copied."""
+    src_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "vcrt"
+    for src in src_dir.glob("*.dll") if src_dir.is_dir() else []:
+        dst = folder / src.name
+        try:
+            if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+                shutil.copy2(src, dst)
+        except OSError:
+            pass  # in use by a running tool: that copy is already loaded
+
+
 def find_tool(name: str) -> Path | None:
     w = shutil.which(name)
     if w:
         return Path(w)
     hits = list(TOOLS_DIR.rglob(name + ".exe")) if TOOLS_DIR.exists() else []
+    if hits:
+        ensure_vc_runtime(hits[0].parent)
     return hits[0] if hits else None
 
 
@@ -334,7 +410,10 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
     if _free(mdir) < need and _free(tmp) < need:
         raise RuntimeError(f"Not enough free space: about {need / 1e9:.0f} GB needed while converting.")
     if not ollama_ok():
-        raise RuntimeError("Ollama isn't running. Start Ollama and try again.")
+        progress(0, "Starting Ollama...")
+        if not start_ollama():
+            raise RuntimeError("Ollama could not be started. Start Ollama and try again." if ollama_exe() else
+                               "Ollama isn't installed. Restart this app to install it, or get it from ollama.com.")
     tmp.mkdir(parents=True, exist_ok=True)
     try:
         src = model.first
@@ -379,7 +458,7 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
         body = donor_settings(donor) if donor else ""
         mf = tmp / "Modelfile"
         mf.write_text(f"FROM {src.as_posix()}\n{body}\n", encoding="utf-8")
-        proc = subprocess.Popen(["ollama", "create", name, "-f", str(mf)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        proc = subprocess.Popen([OLLAMA(), "create", name, "-f", str(mf)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=NO_WINDOW)
         tail = ""
         buf = ""

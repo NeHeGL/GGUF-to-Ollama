@@ -114,8 +114,38 @@ class App:
 
     # ---- background data -----------------------------------------------------------------------------------
     def load_installed(self) -> None:
+        if not cv.ollama_ok():
+            if not cv.ollama_exe():
+                self.root.after(0, self.offer_ollama)
+                return
+            self.root.after(0, self.say_draw, "Starting Ollama...", STAT)
+            started = cv.start_ollama()
+            self.root.after(0, self.say_draw, *(("Ready — drop a GGUF model folder to begin", STAT) if started else
+                                                ("Ollama could not be started. Start it from the Start menu.", ERR)))
         have = cv.installed()
         self.root.after(0, self.got_installed, have)
+
+    def say_draw(self, msg: str, col: str = STAT) -> None:
+        self.say(msg, col)
+        self.redraw()
+
+    def offer_ollama(self) -> None:
+        """Ollama is required: offer to download and install it (per-user, no admin rights)."""
+        if not messagebox.askyesno(
+                "Ollama is needed",
+                "GGUF-to-Ollama adds models to Ollama, which isn't installed on this PC.\n\n"
+                "Download and install Ollama now? It is free, comes from ollama.com and needs no admin rights."):
+            self.say_draw("Ollama isn't installed. Get it from ollama.com, then restart this app.", ERR)
+            return
+
+        def work() -> None:
+            try:
+                cv.install_ollama(lambda f, m: self.root.after(0, self.say_draw, m, STAT))
+            except Exception as ex:  # network or installer failure: show it, never fail silently
+                self.root.after(0, self.say_draw, f"Installing Ollama failed: {ex}", ERR)
+                return
+            self.load_installed()
+        threading.Thread(target=work, daemon=True).start()
 
     def got_installed(self, have: dict[str, str]) -> None:
         self.have = have
