@@ -183,10 +183,24 @@ def OLLAMA() -> str:
     return ollama_exe() or "ollama"
 
 
+def _ollama_url() -> str:
+    """The local Ollama server's address (OLLAMA_HOST, else the default 127.0.0.1:11434)."""
+    from urllib.parse import urlsplit
+    h = os.environ.get("OLLAMA_HOST", "").strip() or "127.0.0.1:11434"
+    u = urlsplit(h if "://" in h else "http://" + h)
+    host = u.hostname or "127.0.0.1"
+    if host in ("0.0.0.0", "::"):
+        host = "127.0.0.1"
+    return f"http://{host}:{u.port or 11434}"
+
+
 def ollama_ok() -> bool:
+    """True when the Ollama server answers. Asks the server directly: the `ollama` command, run while the server
+    is down, launches Ollama's tray app, which inherits the output pipe and makes the call hang."""
     try:
-        return _run([OLLAMA(), "list"], timeout=20).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
+        with urllib.request.urlopen(_ollama_url() + "/api/version", timeout=3) as r:
+            return r.status == 200
+    except (OSError, ValueError):
         return False
 
 
@@ -235,6 +249,8 @@ def install_ollama(progress: Progress) -> None:
 def installed() -> dict[str, str]:
     """{model name: architecture} for every installed Ollama model."""
     out: dict[str, str] = {}
+    if not ollama_ok():  # never run the ollama command while the server is down (see ollama_ok)
+        return out
     try:
         names = [ln.split()[0] for ln in _run([OLLAMA(), "list"], timeout=20).stdout.splitlines()[1:] if ln.strip()]
     except (OSError, subprocess.TimeoutExpired):
