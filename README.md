@@ -1,10 +1,10 @@
 # GGUF to Ollama
 
-**Runs on Windows, Linux and macOS.** The release download is for Windows; on Linux and macOS, run `sh setup.sh` from the source. macOS is untested.
+**Runs on Windows, Mac and Linux.** Ready-made downloads for each are on the [Releases page](https://github.com/NeHeGL/GGUF-to-Ollama/releases/latest). The Mac version hasn't been tried on a real Mac: if you have one, please test it and open an issue.
 
 ## Setup (from the source code)
 
-To build the Linux and Mac version, download the source code first: **Code**, then **Download ZIP** (or `git clone`). The release download is only the Windows program.
+You only need this if you'd rather build it yourself: download the source code (**Code**, then **Download ZIP**, or `git clone`).
 
 Run `setup.bat` (Windows) or `sh setup.sh` (Linux, macOS). It prepares everything the first time, then lets you **start the app** or **build an .exe**.
 On Linux and macOS install [Ollama](https://ollama.com/download) first.
@@ -13,7 +13,7 @@ On Linux and macOS install [Ollama](https://ollama.com/download) first.
 
 ### v2.0.0
 
-- **Added:** Linux support (tried on Ubuntu) and macOS build files (untested). The download is for Windows.
+- **Added:** Linux support (tried on Ubuntu) and macOS build files (untested).
 - **Added:** missing llama.cpp libraries are fetched automatically.
 
 ## What it does
