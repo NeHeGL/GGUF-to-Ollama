@@ -7,6 +7,11 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      mac_only:
+        description: 'Only build the Mac download and add it to the existing release'
+        type: boolean
+        required: false
+        default: false
       version:
         description: 'Version to release (e.g. v1.2.3)'
         required: true
@@ -24,6 +29,7 @@ env:
 
 jobs:
   release:
+    if: ${{ !inputs.mac_only }}
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -77,3 +83,46 @@ jobs:
           name: ${{ env.APP_TITLE }} ${{ inputs.version }}
           body_path: release-notes.md
           files: ${{ env.ZIP }}
+
+  # A Mac download for the same release: built and briefly started on GitHub's Mac, not tried on a real one.
+  mac:
+    needs: release
+    if: ${{ always() && (inputs.mac_only || needs.release.result == 'success') }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      PROGRAM: "dist/GGUF-to-Ollama"
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Build with setup.sh
+        run: PYTHON="$(which python)" sh setup.sh build
+      - name: Start it
+        env:
+          KIND: gui
+        run: |
+          "./$PROGRAM" > out.txt 2>&1 &
+          pid=$!
+          sleep 25
+          if ! kill -0 $pid 2>/dev/null; then cat out.txt; echo "It stopped by itself."; exit 1; fi
+          kill $pid
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="GGUF-to-Ollama-$VERSION-macos-arm64.tar.gz"
+          mkdir pkg
+          cp "$PROGRAM" README.md app_image.jpg pkg/
+          if [ -f LICENSE ]; then cp LICENSE pkg/; fi
+          tar -czf "$file" -C pkg .
+          gh release upload "$VERSION" "$file" --clobber
+          gh release view "$VERSION" --json body -q .body > notes.md
+          if ! grep -q '^### Mac' notes.md; then
+            printf '\n### Mac (untested on a real Mac)\n`%s` is for Macs with Apple silicon. It was built and started on a GitHub Mac, but nobody has used it on one yet. It is not signed by Apple, so macOS blocks it the first time: open **System Settings, Privacy & Security** and choose **Open Anyway**. If it does not work, please open an issue.\n' "$file" >> notes.md
+            gh release edit "$VERSION" --notes-file notes.md
+          fi
