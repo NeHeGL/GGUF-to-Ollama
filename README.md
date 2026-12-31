@@ -1,19 +1,11 @@
 # GGUF to Ollama
 
-**Runs on Windows, Linux and macOS.** The release download is for Windows; on Linux and macOS, build from source with `build_linux.sh` or `build_mac.sh`. macOS is untested.
+**Runs on Windows, Linux and macOS.** The release download is for Windows; on Linux and macOS, run `sh setup.sh` from the source. macOS is untested.
 
-## Easy setup (from the source code)
+## Setup (from the source code)
 
-Download the source (**Code**, then **Download ZIP**) and unzip it. Then:
-
-- **Windows:** double-click `setup.bat`.
-- **Linux and macOS:** run `sh setup.sh`.
-
-A small window offers **Start app**, **Build single program**, **Add shortcuts** and **Install / repair**. It installs what is needed, and asks before installing Python or other tools.
-
-Convert any GGUF model into an Ollama model, and re-quantize it to a smaller size if you like — drop a folder on the window, check the details, click **Convert**.
-
-![GGUF to Ollama](app_image.jpg)
+Run `setup.bat` (Windows) or `sh setup.sh` (Linux, macOS). It prepares everything the first time, then lets you **start the app** or **build an .exe**.
+On Linux and macOS install [Ollama](https://ollama.com/download) first.
 
 ## What's New
 
@@ -21,7 +13,6 @@ Convert any GGUF model into an Ollama model, and re-quantize it to a smaller siz
 
 - **Added:** Linux support (tried on Ubuntu) and macOS build files (untested). The download is for Windows.
 - **Added:** missing llama.cpp libraries are fetched automatically.
-- The Windows build script is now `build_windows.bat` (was `build.bat`).
 
 ## What it does
 
@@ -52,25 +43,6 @@ Convert any GGUF model into an Ollama model, and re-quantize it to a smaller siz
 Models are saved to your Ollama models folder (`OLLAMA_MODELS`, default `%USERPROFILE%\.ollama\models`); the window shows the
 exact path and free space before you convert. Gated or private Hugging Face repos need an `HF_TOKEN` environment variable.
 
-## Setup and run
-
-Double-click `setup.bat` (Windows) or run `sh setup.sh` (Linux, macOS), then press **Start app** or **Build single program**.
-
-Or by hand: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`, `.venv\Scripts\python app.py [folder]`.
-Passing a folder (or dropping one on the `.exe`) opens it straight away.
-
-## Linux and macOS
-
-```bash
-sh build_linux.sh    # Linux: builds dist/GGUF-to-Ollama
-sh build_mac.sh      # macOS
-```
-
-Windows, Linux and macOS build files are included, but only Windows has been tested thoroughly. The release download is for
-Windows. On Ubuntu, Debian and Mint the script installs the system packages it needs (`sudo` asks for your password).
-Install [Ollama](https://ollama.com/download) first. On a Mac, get Python from Homebrew
-(`brew install python@3.12 python-tk@3.12`); Intel Macs also need `brew install llama.cpp`.
-
 ## Command line
 
 ```
@@ -85,7 +57,6 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
 | `app.py` | the window |
 | `converter.py` | the engine: scan, merge, quantize, import, Hugging Face pull (no UI) |
 | `setup.bat` / `setup.sh` | setup menu: install, start, build, shortcuts |
-| `build_windows.bat` / `build_linux.sh` / `build_mac.sh` | build the program |
 | `requirements.txt` / `requirements-build.txt` | Python packages (run / build) |
 
 ## Notes
@@ -103,7 +74,7 @@ Licensed under the **GNU General Public License v3.0** (GPL-3.0). Free to use an
 
 ## Releases
 
-Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build_windows.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md`, `LICENSE` and `app_image.jpg`.
+Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `setup.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md`, `LICENSE` and `app_image.jpg`.
 
 ## Support
 

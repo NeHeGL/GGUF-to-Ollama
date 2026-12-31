@@ -4,7 +4,7 @@ import os
 from PyInstaller.utils.hooks import collect_all
 
 datas = [('icon.ico', '.'), ('icon.png', '.')]
-if os.path.isdir('vcrt'):   # the Visual C++ runtime, which only build_windows.bat gathers
+if os.path.isdir('vcrt'):   # the Visual C++ runtime, which only setup.bat gathers
     datas.append(('vcrt', 'vcrt'))
 if os.name != 'nt':   # libgomp goes along for the llama.cpp tools, as the Visual C++ runtime does on Windows
     import glob

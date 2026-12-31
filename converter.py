@@ -334,7 +334,7 @@ def donor_settings(donor: str) -> str:
 
 def add_runtime(folder: Path) -> None:
     """llama.cpp's tools need a system library that not every PC has (the Visual C++ runtime on Windows, libgomp on
-    Linux). The packaged app carries it (vcrt/ from build_windows.bat, libs/ from the .spec on Linux); copy it next to
+    Linux). The packaged app carries it (vcrt/ from setup.bat, libs/ from the .spec on Linux); copy it next to
     the tools, which look in their own folder first. Only missing or different files are copied."""
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
     for src in [*base.glob("vcrt/*.dll"), *base.glob("libs/*.so*")]:
