@@ -1,0 +1,28 @@
+{
+  "name": "GGUF to Ollama",
+  "python": {
+    "entry": "app.py",
+    "min": "3.11"
+  },
+  "modes": [
+    {
+      "key": "app",
+      "label": "Start app"
+    }
+  ],
+  "build": {
+    "win": "build_windows.bat",
+    "linux": "build_linux.sh",
+    "mac": "build_mac.sh"
+  },
+  "program": {
+    "win": "dist/GGUF-to-Ollama.exe",
+    "unix": "dist/GGUF-to-Ollama"
+  },
+  "apt": [
+    "python3-venv",
+    "python3-tk",
+    "binutils",
+    "libgomp1"
+  ]
+}

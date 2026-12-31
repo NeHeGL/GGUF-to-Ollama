@@ -2,6 +2,15 @@
 
 **Runs on Windows, Linux and macOS.** The release download is for Windows; on Linux and macOS, build from source with `build_linux.sh` or `build_mac.sh`. macOS is untested.
 
+## Easy setup (from the source code)
+
+Download the source (**Code**, then **Download ZIP**) and unzip it. Then:
+
+- **Windows:** double-click `setup.bat`.
+- **Linux and macOS:** run `sh setup.sh`.
+
+A small window offers **Start app**, **Build single program**, **Add shortcuts** and **Install / repair**. It installs what is needed, and asks before installing Python or other tools.
+
 Convert any GGUF model into an Ollama model, and re-quantize it to a smaller size if you like — drop a folder on the window, check the details, click **Convert**.
 
 ![GGUF to Ollama](app_image.jpg)
@@ -45,11 +54,7 @@ exact path and free space before you convert. Gated or private Hugging Face repo
 
 ## Setup and run
 
-```
-setup.bat            creates .venv and installs the requirements
-run.vbs              starts the app (no console window)
-setup.bat build      also installs the build tools and makes GGUF-to-Ollama.exe
-```
+Double-click `setup.bat` (Windows) or run `sh setup.sh` (Linux, macOS), then press **Start app** or **Build single program**.
 
 Or by hand: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`, `.venv\Scripts\python app.py [folder]`.
 Passing a folder (or dropping one on the `.exe`) opens it straight away.
@@ -79,7 +84,8 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
 |---|---|
 | `app.py` | the window |
 | `converter.py` | the engine: scan, merge, quantize, import, Hugging Face pull (no UI) |
-| `setup.bat` / `run.vbs` / `build_windows.bat` | set up, launch, build the `.exe` |
+| `setup.bat` / `setup.sh` | setup menu: install, start, build, shortcuts |
+| `build_windows.bat` / `build_linux.sh` / `build_mac.sh` | build the program |
 | `make_icon.py` | generates `icon.png` / `icon.ico` |
 | `requirements.txt` / `requirements-build.txt` | Python packages (run / build) |
 
