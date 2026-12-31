@@ -1,5 +1,7 @@
 # GGUF to Ollama
 
+**Runs on Windows, Linux and macOS.** The release download is for Windows; on Linux and macOS, build from source with `build_linux.sh` or `build_mac.sh`. macOS is untested.
+
 Convert any GGUF model into an Ollama model, and re-quantize it to a smaller size if you like — drop a folder on the window, check the details, click **Convert**.
 
 ![GGUF to Ollama](app_image.jpg)
