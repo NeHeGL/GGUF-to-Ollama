@@ -49,7 +49,7 @@ if errorlevel 1 (
     goto :fail
 )
 
-"%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed --name GGUF-to-Ollama --icon icon.ico --add-data "icon.ico;." --add-data "vcrt;vcrt" --collect-all tkinterdnd2 app.py
+"%PY%" -m PyInstaller --noconfirm --clean GGUF-to-Ollama.spec
 if errorlevel 1 goto :fail
 copy /y dist\GGUF-to-Ollama.exe . >nul
 

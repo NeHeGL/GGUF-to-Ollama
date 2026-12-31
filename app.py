@@ -20,7 +20,8 @@ BORDER, DROP_BDR = "#3a5a5c", "#5eead4"
 ACCENT, ACCENT_HI, ACCENT_DIS = "#14b8a6", "#2dd4bf", "#2b4547"
 TEXT, DIM, STAT = "#ffffff", "#9fb8b8", "#6f8f90"
 ERR, OK, TRACK = "#fca5a5", "#86efac", "#2b4547"
-FONT = "Segoe UI"
+FONT = "Segoe UI" if os.name == "nt" else "Helvetica Neue" if sys.platform == "darwin" else "DejaVu Sans"
+MONO = "Consolas" if os.name == "nt" else "Menlo" if sys.platform == "darwin" else "DejaVu Sans Mono"
 
 
 QUANT_HELP = {
@@ -59,7 +60,10 @@ class App:
         self.root.minsize(int(640 * self.k), int(640 * self.k))
         self.root.configure(bg=BG)
         try:
-            self.root.iconbitmap(resource("icon.ico"))
+            if os.name == "nt":
+                self.root.iconbitmap(resource("icon.ico"))
+            else:
+                self.root.iconphoto(True, tk.PhotoImage(file=resource("icon.png")))
         except Exception:
             pass
         self.c = tk.Canvas(self.root, bg=BG, highlightthickness=0)
@@ -121,7 +125,7 @@ class App:
             self.root.after(0, self.say_draw, "Starting Ollama...", STAT)
             started = cv.start_ollama()
             self.root.after(0, self.say_draw, *(("Ready — drop a GGUF model folder to begin", STAT) if started else
-                                                ("Ollama could not be started. Start it from the Start menu.", ERR)))
+                                                ("Ollama could not be started. Start Ollama, then restart this app.", ERR)))
         have = cv.installed()
         self.root.after(0, self.got_installed, have)
 
@@ -131,6 +135,12 @@ class App:
 
     def offer_ollama(self) -> None:
         """Ollama is required: offer to download and install it (per-user, no admin rights)."""
+        if os.name != "nt":
+            how = "ollama.com/download" if sys.platform == "darwin" else "curl -fsSL https://ollama.com/install.sh | sh"
+            messagebox.showinfo("Ollama is needed", "GGUF-to-Ollama adds models to Ollama, which isn't installed.\n\n"
+                                f"Install it, then start this app again:\n\n{how}")
+            self.say_draw("Ollama isn't installed. Get it from ollama.com, then restart this app.", ERR)
+            return
         if not messagebox.askyesno(
                 "Ollama is needed",
                 "GGUF-to-Ollama adds models to Ollama, which isn't installed on this PC.\n\n"
@@ -361,7 +371,7 @@ class App:
         tk.Label(d, text="Your model is ready", bg=BG, fg=TEXT, font=(FONT, 15, "bold")).pack(anchor="w", padx=int(28 * k), pady=(int(24 * k), int(4 * k)))
         tk.Label(d, text=f"{name} should now be available in Ollama. To test it, run:", bg=BG, fg=DIM, font=(FONT, 10), wraplength=w - int(56 * k),
                  justify="left").pack(anchor="w", padx=int(28 * k))
-        box = tk.Entry(d, bg=FIELD, fg=ACCENT_HI, readonlybackground=FIELD, relief="flat", font=("Consolas", 11), highlightthickness=1,
+        box = tk.Entry(d, bg=FIELD, fg=ACCENT_HI, readonlybackground=FIELD, relief="flat", font=(MONO, 11), highlightthickness=1,
                        highlightbackground=BORDER)
         box.insert(0, cmd)
         box.configure(state="readonly")

@@ -22,11 +22,11 @@ Convert any GGUF model into an Ollama model, and re-quantize it to a smaller siz
 
 ## Requirements
 
-- Windows 10 or 11
-- [Ollama](https://ollama.com). If it isn't installed, the app offers to download and install it for you (per-user, no admin rights); if it's installed but not running, the app starts it
+- Windows 10 or 11, or Linux (tried on Ubuntu only). macOS build files are included but untested
+- [Ollama](https://ollama.com). If it isn't installed, the app offers to download and install it for you (per-user, no admin rights); if it's installed but not running, the app starts it. On Linux and macOS you install Ollama yourself
 - Free disk space of about twice the model's size while converting (about three times if you also shrink it)
 - Internet on first use — only to fetch llama.cpp's small command-line tools (once, into
-  `%LOCALAPPDATA%\GGUF-to-Ollama\tools`) and for Hugging Face pulls
+  `%LOCALAPPDATA%\GGUF-to-Ollama\tools`, or `~/.local/share/GGUF-to-Ollama/tools` on Linux) and for Hugging Face pulls
 - To run from source: Python 3.9 or newer **with tkinter** ("tcl/tk and IDLE" ticked in the Python installer).
   The prebuilt `GGUF-to-Ollama.exe` needs nothing else.
 
@@ -43,6 +43,18 @@ setup.bat build      also installs the build tools and makes GGUF-to-Ollama.exe
 
 Or by hand: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`, `.venv\Scripts\python app.py [folder]`.
 Passing a folder (or dropping one on the `.exe`) opens it straight away.
+
+## Linux and macOS
+
+```bash
+sh build_linux.sh    # Linux: builds dist/GGUF-to-Ollama
+sh build_mac.sh      # macOS
+```
+
+Windows, Linux and macOS build files are included, but only Windows has been tested thoroughly. The release download is for
+Windows. On Ubuntu, Debian and Mint the script installs the system packages it needs (`sudo` asks for your password).
+Install [Ollama](https://ollama.com/download) first. On a Mac, get Python from Homebrew
+(`brew install python@3.12 python-tk@3.12`); Intel Macs also need `brew install llama.cpp`.
 
 ## Command line
 

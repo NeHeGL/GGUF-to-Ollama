@@ -6,3 +6,6 @@ __pycache__/
 *.exe
 graphify-out/
 vcrt/
+.venv-unix/
+# the one build recipe used on every system
+!GGUF-to-Ollama.spec

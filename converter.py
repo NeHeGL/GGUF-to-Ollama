@@ -11,11 +11,13 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import platform
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import threading
 import urllib.error
 import urllib.request
@@ -25,7 +27,16 @@ from pathlib import Path
 from typing import Callable
 
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
-TOOLS_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "GGUF-to-Ollama" / "tools"
+WINDOWS = os.name == "nt"
+MAC = sys.platform == "darwin"
+EXE = ".exe" if WINDOWS else ""
+if WINDOWS:
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home()))
+elif MAC:
+    DATA_DIR = Path.home() / "Library" / "Application Support"
+else:
+    DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+TOOLS_DIR = DATA_DIR / "GGUF-to-Ollama" / "tools"
 SHARD = re.compile(r"^(?P<prefix>.*)-(?P<n>\d{5})-of-(?P<total>\d{5})\.gguf$", re.I)
 QUANT = re.compile(r"((?:UD-)?(?:I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32))", re.I)
 SPIN = re.compile(r"[⠀-⣿]")
@@ -162,7 +173,25 @@ def models_dir() -> Path:
                 p = winreg.QueryValueEx(k, "OLLAMA_MODELS")[0]
         except OSError:
             p = None
-    return Path(os.path.expandvars(p)) if p else Path.home() / ".ollama" / "models"
+    if p:
+        return Path(os.path.expandvars(p))
+    if not WINDOWS and not MAC:   # Ollama's Linux installer runs it as a service with its own account and models folder
+        service = Path("/usr/share/ollama/.ollama/models")
+        try:
+            if service.is_dir():
+                return service
+        except OSError:
+            pass
+    return Path.home() / ".ollama" / "models"
+
+
+def work_dir(mdir: Path) -> Path:
+    """Where the in-between files go: beside the models, or in the user's own folder when that one is not writable."""
+    near = mdir.parent
+    while not near.exists() and near != near.parent:
+        near = near.parent
+    base = mdir.parent if os.access(near, os.W_OK) else DATA_DIR / "GGUF-to-Ollama"
+    return base / "_gguf-to-ollama-tmp"
 
 
 OLLAMA_SETUP_URL = "https://ollama.com/download/OllamaSetup.exe"
@@ -171,12 +200,13 @@ OLLAMA_HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Programs" / "
 
 
 def ollama_exe() -> str | None:
-    """ollama.exe: on PATH, or in its default install folder (PATH may not include it until the next sign-in)."""
+    """The ollama command: on PATH, or where its installer puts it (PATH may not include it yet)."""
     w = shutil.which("ollama")
     if w:
         return w
-    p = OLLAMA_HOME / "ollama.exe"
-    return str(p) if p.exists() else None
+    places = [OLLAMA_HOME / "ollama.exe"] if WINDOWS else [
+        Path("/usr/local/bin/ollama"), Path("/opt/homebrew/bin/ollama"), Path("/Applications/Ollama.app/Contents/Resources/ollama")]
+    return next((str(p) for p in places if p.exists()), None)
 
 
 def OLLAMA() -> str:
@@ -214,8 +244,9 @@ def start_ollama(wait: float = 45) -> bool:
         return True
     tray = Path(exe).parent / "ollama app.exe"
     cmd = [str(tray)] if tray.exists() else [exe, "serve"]
-    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     creationflags=NO_WINDOW | 0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    # left running after this app closes: DETACHED_PROCESS | NEW_PROCESS_GROUP, or its own session elsewhere
+    alone = {"creationflags": NO_WINDOW | 0x00000008 | 0x00000200} if WINDOWS else {"start_new_session": True}
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **alone)
     end = time.monotonic() + wait
     while time.monotonic() < end:
         if ollama_ok():
@@ -226,6 +257,8 @@ def start_ollama(wait: float = 45) -> bool:
 
 def install_ollama(progress: Progress) -> None:
     """Downloads Ollama's official installer and runs it silently (per-user install, no admin prompt)."""
+    if not WINDOWS:   # their installers for Linux and Mac ask for a password, so the user runs them
+        raise RuntimeError("Install Ollama from ollama.com/download, then start this app again.")
     import tempfile
     setup = Path(tempfile.gettempdir()) / "OllamaSetup.exe"
     req = urllib.request.Request(OLLAMA_SETUP_URL, headers={"User-Agent": "gguf-to-ollama"})
@@ -299,12 +332,12 @@ def donor_settings(donor: str) -> str:
 
 # ---- llama-gguf-split ----------------------------------------------------------------------------------------
 
-def ensure_vc_runtime(folder: Path) -> None:
-    """llama.cpp's Windows tools need the Visual C++ runtime. The packaged app carries Microsoft's redistributable
-    DLLs (build_windows.bat adds them as vcrt/); copy them next to the tools, which load DLLs from their own folder first,
-    so they run on PCs without the VC++ Redistributable. Only missing or different files are copied."""
-    src_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "vcrt"
-    for src in src_dir.glob("*.dll") if src_dir.is_dir() else []:
+def add_runtime(folder: Path) -> None:
+    """llama.cpp's tools need a system library that not every PC has (the Visual C++ runtime on Windows, libgomp on
+    Linux). The packaged app carries it (vcrt/ from build_windows.bat, libs/ from the .spec on Linux); copy it next to
+    the tools, which look in their own folder first. Only missing or different files are copied."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    for src in [*base.glob("vcrt/*.dll"), *base.glob("libs/*.so*")]:
         dst = folder / src.name
         try:
             if not dst.exists() or dst.stat().st_size != src.stat().st_size:
@@ -315,12 +348,68 @@ def ensure_vc_runtime(folder: Path) -> None:
 
 def find_tool(name: str) -> Path | None:
     w = shutil.which(name)
+    if not w and MAC:   # an app started from Finder does not have Homebrew on its PATH
+        w = next((f"{d}/{name}" for d in ("/opt/homebrew/bin", "/usr/local/bin") if Path(f"{d}/{name}").exists()), None)
     if w:
         return Path(w)
-    hits = list(TOOLS_DIR.rglob(name + ".exe")) if TOOLS_DIR.exists() else []
+    hits = list(TOOLS_DIR.rglob(name + EXE)) if TOOLS_DIR.exists() else []
     if hits:
-        ensure_vc_runtime(hits[0].parent)
+        add_runtime(hits[0].parent)
     return hits[0] if hits else None
+
+
+def missing_library(tool: Path) -> str:
+    """The library that keeps `tool` from starting, or "" when it starts."""
+    r = _run([str(tool), "--version"])
+    if WINDOWS:
+        return "the Visual C++ runtime" if r.returncode & 0xFFFFFFFF == 0xC0000135 else ""   # STATUS_DLL_NOT_FOUND
+    found = re.search(r"error while loading shared libraries: (\S+?):", r.stderr)
+    return found.group(1) if found else ""
+
+
+def fetch_libgomp(folder: Path) -> None:
+    """Ubuntu and Debian: take libgomp out of its package and put it beside the tools. Needs no password."""
+    import tempfile
+    if not shutil.which("apt-get") or not shutil.which("dpkg-deb"):
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        _run(["apt-get", "download", "libgomp1"], cwd=tmp)
+        for package in Path(tmp).glob("*.deb"):
+            _run(["dpkg-deb", "-x", str(package), tmp])
+        for lib in Path(tmp).rglob("libgomp.so.1*"):
+            shutil.copy2(lib, folder / "libgomp.so.1")   # follows the link to the real file
+            break
+
+
+def fetch_vc_runtime() -> None:
+    """Microsoft's own installer for the runtime; Windows asks for permission once."""
+    import tempfile
+    setup = Path(tempfile.gettempdir()) / "vc_redist.x64.exe"
+    urllib.request.urlretrieve("https://aka.ms/vs/17/release/vc_redist.x64.exe", setup)
+    try:
+        subprocess.run([str(setup), "/install", "/quiet", "/norestart"])
+    finally:
+        setup.unlink(missing_ok=True)
+
+
+def check_tool(tool: Path) -> Path:
+    """A tool that cannot start is repaired here; if that fails, say what is missing."""
+    lost = missing_library(tool)
+    if not lost:
+        return tool
+    try:
+        if WINDOWS:
+            fetch_vc_runtime()
+        elif lost.startswith("libgomp") and TOOLS_DIR in tool.parents:
+            fetch_libgomp(tool.parent)
+    except OSError:
+        pass   # offline or not allowed: the message below says what to do
+    lost = missing_library(tool)
+    if lost:
+        hint = (" Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe" if WINDOWS else
+                " On Ubuntu or Debian: sudo apt install libgomp1" if lost.startswith("libgomp") else "")
+        raise RuntimeError(f"llama.cpp's tools need {lost}.{hint}")
+    return tool
 
 
 def find_split_tool() -> Path | None:
@@ -359,15 +448,28 @@ def quant_note(src_quant: str, target: str) -> str:
     return "Source is already compressed; going lower loses a bit more quality than starting from F16/BF16."
 
 
+def tools_asset() -> str:
+    """The name pattern of llama.cpp's CPU download for this system."""
+    arm = platform.machine().lower() in ("arm64", "aarch64")
+    if WINDOWS:
+        return r"llama-b\d+-bin-win-cpu-x64\.zip"
+    if MAC:
+        if not arm:
+            raise RuntimeError("llama.cpp has no download for Intel Macs. Install it with: brew install llama.cpp")
+        return r"llama-b\d+-bin-macos-arm64\.tar\.gz"
+    return rf"llama-b\d+-bin-ubuntu-{'arm64' if arm else 'x64'}\.tar\.gz"
+
+
 def download_split_tool(progress: Progress, want: str = "llama-gguf-split") -> Path:
     """Downloads a CPU build of llama.cpp (small) from GitHub and unpacks it into the app's tools folder."""
     progress(0, "Looking up llama.cpp tools...")
+    pattern = tools_asset()
     req = urllib.request.Request("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10",
                                  headers={"User-Agent": "gguf-to-ollama"})
     url = None
     for rel in json.load(urllib.request.urlopen(req, timeout=30)):
         for a in rel["assets"]:
-            if re.fullmatch(r"llama-b\d+-bin-win-cpu-x64\.zip", a["name"]):
+            if re.fullmatch(pattern, a["name"]):
                 url = a["browser_download_url"]
                 break
         if url:
@@ -375,7 +477,7 @@ def download_split_tool(progress: Progress, want: str = "llama-gguf-split") -> P
     if not url:
         raise RuntimeError("Could not find llama.cpp tools to download.")
     TOOLS_DIR.mkdir(parents=True, exist_ok=True)
-    zpath = TOOLS_DIR / "llama.zip"
+    zpath = TOOLS_DIR / ("llama.zip" if url.endswith(".zip") else "llama.tar.gz")
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "gguf-to-ollama"}), timeout=60) as r, open(zpath, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         got = 0
@@ -384,8 +486,12 @@ def download_split_tool(progress: Progress, want: str = "llama-gguf-split") -> P
             got += len(chunk)
             if total:
                 progress(got / total, f"Downloading llama.cpp tools... {got / 1e6:.0f} MB")
-    with zipfile.ZipFile(zpath) as z:
-        z.extractall(TOOLS_DIR)
+    if zpath.suffix == ".zip":
+        with zipfile.ZipFile(zpath) as z:
+            z.extractall(TOOLS_DIR)
+    else:   # a tar keeps the execute bits and the library links
+        with tarfile.open(zpath) as tar:
+            tar.extractall(TOOLS_DIR, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
     zpath.unlink(missing_ok=True)
     tool = find_tool(want)
     if not tool:
@@ -421,7 +527,7 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
         raise RuntimeError(f"Can't convert {model.quant or 'this model'} to {quantize}: only smaller sizes are allowed.")
     name = final_name(name, quantize or model.quant)
     mdir = models_dir()
-    tmp = mdir.parent / "_gguf-to-ollama-tmp"
+    tmp = work_dir(mdir)
     need = model.size * (2 if model.sharded else 1) + (model.size if quantize else 0) + (1 << 30)
     if _free(mdir) < need and _free(tmp) < need:
         raise RuntimeError(f"Not enough free space: about {need / 1e9:.0f} GB needed while converting.")
@@ -435,7 +541,7 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
         src = model.first
         weight = 0.0
         if model.sharded:
-            tool = find_split_tool() or download_split_tool(lambda f, m: progress(f * 0.05, m))
+            tool = check_tool(find_split_tool() or download_split_tool(lambda f, m: progress(f * 0.05, m)))
             check()
             merged = tmp / (model.first.name.split("-0000")[0] + "-merged.gguf")
             proc = subprocess.Popen([str(tool), "--merge", str(model.first), str(merged)], stdout=subprocess.DEVNULL,
@@ -451,7 +557,7 @@ def convert(model: Model, name: str, donor: str, progress: Progress, cancel: thr
                 raise RuntimeError("Merging the split files failed.")
             src, weight = merged, 0.40
         if quantize:
-            qtool = find_tool("llama-quantize") or download_split_tool(lambda f, m: progress(weight * f * 0.1, m), "llama-quantize")
+            qtool = check_tool(find_tool("llama-quantize") or download_split_tool(lambda f, m: progress(weight * f * 0.1, m), "llama-quantize"))
             check()
             out = tmp / f"{model.base}-{quantize}.gguf"
             expect = max(1.0, model.size * QUANTS[quantize] / (source_bits(model.quant) or QUANTS[quantize]))
