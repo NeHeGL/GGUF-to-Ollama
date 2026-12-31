@@ -33,8 +33,6 @@ echo Installing the build requirements...
 if errorlevel 1 goto :fail
 
 echo Building GGUF-to-Ollama.exe...
-"%PY%" make_icon.py
-if errorlevel 1 goto :fail
 
 rem llama.cpp's tools (downloaded on first use) need the Visual C++ runtime. Pack Microsoft's redistributable
 rem DLLs into the exe (vcrt\, app-local deployment); the app copies them next to the tools, so nobody has to

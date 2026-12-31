@@ -86,7 +86,6 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
 | `converter.py` | the engine: scan, merge, quantize, import, Hugging Face pull (no UI) |
 | `setup.bat` / `setup.sh` | setup menu: install, start, build, shortcuts |
 | `build_windows.bat` / `build_linux.sh` / `build_mac.sh` | build the program |
-| `make_icon.py` | generates `icon.png` / `icon.ico` |
 | `requirements.txt` / `requirements-build.txt` | Python packages (run / build) |
 
 ## Notes
