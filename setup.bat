@@ -71,6 +71,16 @@ rem ---- build the program ----
 setlocal
 cd /d "%~dp0"
 
+rem -- Microsoft's C++ build tools supply the runtime DLLs packed with the program; offered when missing --
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+set "VSDIR="
+if exist "%VSWHERE%" for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+if not defined VSDIR if not defined CI (
+    echo Microsoft's C++ build tools are needed to build the .exe.
+    choice /m "Install them now with winget, about 2 GB"
+    if not errorlevel 2 winget install -e --id Microsoft.VisualStudio.2022.BuildTools --accept-package-agreements --accept-source-agreements --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+)
+
 set "PYBASE=python"
 python -c "import tkinter" >nul 2>&1
 if errorlevel 1 (
