@@ -1,5 +1,5 @@
 @echo off
-rem build.bat - builds dist\GGUF-to-Ollama.exe (one file, no console window) and copies it next to this script.
+rem build_windows.bat - builds dist\GGUF-to-Ollama.exe (one file, no console window) and copies it next to this script.
 rem Uses Python 3.9 or newer (with tkinter) from the PATH, in its own .venv.
 rem The GitHub "Release" workflow runs this same script, then zips the .exe with README.md and app_image.jpg.
 setlocal

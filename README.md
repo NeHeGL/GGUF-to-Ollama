@@ -57,7 +57,7 @@ python converter.py pull user/repo:Q4_K_M [name] [--from donor-model]
 |---|---|
 | `app.py` | the window |
 | `converter.py` | the engine: scan, merge, quantize, import, Hugging Face pull (no UI) |
-| `setup.bat` / `run.vbs` / `build.bat` | set up, launch, build the `.exe` |
+| `setup.bat` / `run.vbs` / `build_windows.bat` | set up, launch, build the `.exe` |
 | `make_icon.py` | generates `icon.png` / `icon.ico` |
 | `requirements.txt` / `requirements-build.txt` | Python packages (run / build) |
 
@@ -76,7 +76,7 @@ Licensed under the **GNU General Public License v3.0** (GPL-3.0). Free to use an
 
 ## Releases
 
-Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md`, `LICENSE` and `app_image.jpg`.
+Releases are made by the GitHub **Release** workflow (`.github/workflows/release.yml`, run from the Actions tab with a version such as `v1.0.0`). It runs `build_windows.bat`, then publishes `GGUF-to-Ollama-vX.Y.Z-windows-x64.zip` holding the program, `README.md`, `LICENSE` and `app_image.jpg`.
 
 ## Support
 

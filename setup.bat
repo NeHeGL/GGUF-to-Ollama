@@ -28,7 +28,7 @@ echo  Installing requirements...
 if /i "%~1"=="build" (
     .venv\Scripts\python.exe -m pip install --quiet -r requirements-build.txt || goto :fail
     set "CI=1"
-    call build.bat
+    call build_windows.bat
 ) else (
     .venv\Scripts\python.exe -m pip install --quiet -r requirements.txt || goto :fail
 )

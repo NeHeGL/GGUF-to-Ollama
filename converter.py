@@ -301,7 +301,7 @@ def donor_settings(donor: str) -> str:
 
 def ensure_vc_runtime(folder: Path) -> None:
     """llama.cpp's Windows tools need the Visual C++ runtime. The packaged app carries Microsoft's redistributable
-    DLLs (build.bat adds them as vcrt/); copy them next to the tools, which load DLLs from their own folder first,
+    DLLs (build_windows.bat adds them as vcrt/); copy them next to the tools, which load DLLs from their own folder first,
     so they run on PCs without the VC++ Redistributable. Only missing or different files are copied."""
     src_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "vcrt"
     for src in src_dir.glob("*.dll") if src_dir.is_dir() else []:
