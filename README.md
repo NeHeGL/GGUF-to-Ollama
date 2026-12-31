@@ -4,6 +4,14 @@ Convert any GGUF model into an Ollama model, and re-quantize it to a smaller siz
 
 ![GGUF to Ollama](app_image.jpg)
 
+## What's New
+
+### v2.0.0
+
+- **Added:** Linux support (tried on Ubuntu) and macOS build files (untested). The download is for Windows.
+- **Added:** missing llama.cpp libraries are fetched automatically.
+- The Windows build script is now `build_windows.bat` (was `build.bat`).
+
 ## What it does
 
 - **Imports GGUF models into Ollama.** Drop a model folder (or a single `.gguf`) on the window. It finds the model, shows
